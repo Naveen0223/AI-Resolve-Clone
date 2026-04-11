@@ -1,22 +1,33 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: AI SRE Platform API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: incidents
+    description: Incident management
+  - name: alerts
+    description: Alert management
+  - name: services
+    description: Service health and dependencies
+  - name: runbooks
+    description: Runbook management
+  - name: analytics
+    description: SRE analytics and metrics
+  - name: ai
+    description: AI-assisted operations
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +35,488 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /incidents:
+    get:
+      operationId: listIncidents
+      tags: [incidents]
+      summary: List all incidents
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [open, investigating, resolved, closed]
+        - name: severity
+          in: query
+          schema:
+            type: string
+            enum: [critical, high, medium, low]
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        "200":
+          description: List of incidents
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  incidents:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Incident"
+                  total:
+                    type: integer
+                required: [incidents, total]
+    post:
+      operationId: createIncident
+      tags: [incidents]
+      summary: Create a new incident
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateIncidentBody"
+      responses:
+        "201":
+          description: Incident created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Incident"
+
+  /incidents/{id}:
+    get:
+      operationId: getIncident
+      tags: [incidents]
+      summary: Get incident by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Incident details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Incident"
+        "404":
+          description: Incident not found
+    patch:
+      operationId: updateIncident
+      tags: [incidents]
+      summary: Update an incident
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateIncidentBody"
+      responses:
+        "200":
+          description: Incident updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Incident"
+
+  /incidents/{id}/timeline:
+    get:
+      operationId: getIncidentTimeline
+      tags: [incidents]
+      summary: Get incident timeline events
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Timeline events
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TimelineEvent"
+    post:
+      operationId: addTimelineEvent
+      tags: [incidents]
+      summary: Add timeline event
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTimelineEventBody"
+      responses:
+        "201":
+          description: Timeline event added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimelineEvent"
+
+  /alerts:
+    get:
+      operationId: listAlerts
+      tags: [alerts]
+      summary: List all alerts
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [firing, resolved, silenced]
+        - name: severity
+          in: query
+          schema:
+            type: string
+            enum: [critical, high, medium, low, info]
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 100
+      responses:
+        "200":
+          description: List of alerts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Alert"
+    post:
+      operationId: createAlert
+      tags: [alerts]
+      summary: Create/ingest an alert
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAlertBody"
+      responses:
+        "201":
+          description: Alert created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Alert"
+
+  /alerts/{id}:
+    patch:
+      operationId: updateAlert
+      tags: [alerts]
+      summary: Update alert status
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAlertBody"
+      responses:
+        "200":
+          description: Alert updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Alert"
+
+  /services:
+    get:
+      operationId: listServices
+      tags: [services]
+      summary: List all services with health status
+      responses:
+        "200":
+          description: List of services
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Service"
+    post:
+      operationId: createService
+      tags: [services]
+      summary: Register a new service
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateServiceBody"
+      responses:
+        "201":
+          description: Service created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Service"
+
+  /services/{id}:
+    get:
+      operationId: getService
+      tags: [services]
+      summary: Get service details
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Service details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Service"
+    patch:
+      operationId: updateService
+      tags: [services]
+      summary: Update service health status
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateServiceBody"
+      responses:
+        "200":
+          description: Service updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Service"
+
+  /runbooks:
+    get:
+      operationId: listRunbooks
+      tags: [runbooks]
+      summary: List all runbooks
+      parameters:
+        - name: category
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of runbooks
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Runbook"
+    post:
+      operationId: createRunbook
+      tags: [runbooks]
+      summary: Create a runbook
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRunbookBody"
+      responses:
+        "201":
+          description: Runbook created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Runbook"
+
+  /runbooks/{id}:
+    get:
+      operationId: getRunbook
+      tags: [runbooks]
+      summary: Get runbook by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Runbook details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Runbook"
+    patch:
+      operationId: updateRunbook
+      tags: [runbooks]
+      summary: Update a runbook
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateRunbookBody"
+      responses:
+        "200":
+          description: Runbook updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Runbook"
+
+  /analytics/summary:
+    get:
+      operationId: getAnalyticsSummary
+      tags: [analytics]
+      summary: Get high-level SRE metrics summary
+      responses:
+        "200":
+          description: Analytics summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalyticsSummary"
+
+  /analytics/incidents-over-time:
+    get:
+      operationId: getIncidentsOverTime
+      tags: [analytics]
+      summary: Get incident counts over time
+      parameters:
+        - name: days
+          in: query
+          schema:
+            type: integer
+            default: 30
+      responses:
+        "200":
+          description: Incident trend data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/IncidentTrendPoint"
+
+  /analytics/mttr:
+    get:
+      operationId: getMttrByService
+      tags: [analytics]
+      summary: Mean time to resolve by service
+      responses:
+        "200":
+          description: MTTR data per service
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MttrEntry"
+
+  /ai/analyze-incident/{id}:
+    post:
+      operationId: analyzeIncident
+      tags: [ai]
+      summary: AI-powered incident root cause analysis
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: AI analysis result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiAnalysis"
+
+  /ai/generate-runbook:
+    post:
+      operationId: generateRunbook
+      tags: [ai]
+      summary: AI-generate a runbook for a given incident type
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenerateRunbookBody"
+      responses:
+        "200":
+          description: Generated runbook content
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GeneratedRunbook"
+
+  /ai/suggested-actions/{incidentId}:
+    get:
+      operationId: getSuggestedActions
+      tags: [ai]
+      summary: Get AI-suggested remediation actions for an incident
+      parameters:
+        - name: incidentId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Suggested actions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SuggestedAction"
+
 components:
   schemas:
     HealthStatus:
@@ -31,6 +524,517 @@ components:
       properties:
         status:
           type: string
-      required:
-        - status
+      required: [status]
 
+    Incident:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        description:
+          type: string
+        severity:
+          type: string
+          enum: [critical, high, medium, low]
+        status:
+          type: string
+          enum: [open, investigating, resolved, closed]
+        serviceId:
+          type: integer
+          nullable: true
+        serviceName:
+          type: string
+          nullable: true
+        assignedTo:
+          type: string
+          nullable: true
+        incidentNumber:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        resolvedAt:
+          type: string
+          format: date-time
+          nullable: true
+        mttr:
+          type: integer
+          nullable: true
+          description: Mean time to resolve in minutes
+        aiSummary:
+          type: string
+          nullable: true
+        tags:
+          type: array
+          items:
+            type: string
+      required: [id, title, description, severity, status, incidentNumber, createdAt, updatedAt, tags]
+
+    CreateIncidentBody:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        severity:
+          type: string
+          enum: [critical, high, medium, low]
+        serviceId:
+          type: integer
+          nullable: true
+        assignedTo:
+          type: string
+          nullable: true
+        tags:
+          type: array
+          items:
+            type: string
+      required: [title, description, severity]
+
+    UpdateIncidentBody:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        severity:
+          type: string
+          enum: [critical, high, medium, low]
+        status:
+          type: string
+          enum: [open, investigating, resolved, closed]
+        assignedTo:
+          type: string
+          nullable: true
+        aiSummary:
+          type: string
+          nullable: true
+        tags:
+          type: array
+          items:
+            type: string
+
+    TimelineEvent:
+      type: object
+      properties:
+        id:
+          type: integer
+        incidentId:
+          type: integer
+        type:
+          type: string
+          enum: [note, status_change, alert_fired, ai_analysis, action_taken, escalation]
+        message:
+          type: string
+        author:
+          type: string
+          nullable: true
+        metadata:
+          type: object
+          nullable: true
+          additionalProperties: true
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, incidentId, type, message, createdAt]
+
+    CreateTimelineEventBody:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [note, status_change, alert_fired, ai_analysis, action_taken, escalation]
+        message:
+          type: string
+        author:
+          type: string
+          nullable: true
+      required: [type, message]
+
+    Alert:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        severity:
+          type: string
+          enum: [critical, high, medium, low, info]
+        status:
+          type: string
+          enum: [firing, resolved, silenced]
+        source:
+          type: string
+          nullable: true
+        serviceId:
+          type: integer
+          nullable: true
+        serviceName:
+          type: string
+          nullable: true
+        incidentId:
+          type: integer
+          nullable: true
+        labels:
+          type: object
+          nullable: true
+          additionalProperties:
+            type: string
+        firedAt:
+          type: string
+          format: date-time
+        resolvedAt:
+          type: string
+          format: date-time
+          nullable: true
+      required: [id, name, severity, status, firedAt]
+
+    CreateAlertBody:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        severity:
+          type: string
+          enum: [critical, high, medium, low, info]
+        source:
+          type: string
+          nullable: true
+        serviceId:
+          type: integer
+          nullable: true
+        labels:
+          type: object
+          nullable: true
+          additionalProperties:
+            type: string
+      required: [name, severity]
+
+    UpdateAlertBody:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [firing, resolved, silenced]
+        incidentId:
+          type: integer
+          nullable: true
+
+    Service:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        team:
+          type: string
+          nullable: true
+        healthStatus:
+          type: string
+          enum: [healthy, degraded, down, unknown]
+        uptime:
+          type: number
+          nullable: true
+          description: Uptime percentage (0-100)
+        tier:
+          type: integer
+          nullable: true
+          description: Service tier (1=critical, 2=important, 3=supporting)
+        dependencies:
+          type: array
+          items:
+            type: integer
+          description: IDs of services this service depends on
+        lastIncidentAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, name, healthStatus, dependencies, createdAt]
+
+    CreateServiceBody:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+          nullable: true
+        team:
+          type: string
+          nullable: true
+        tier:
+          type: integer
+          nullable: true
+        dependencies:
+          type: array
+          items:
+            type: integer
+      required: [name]
+
+    UpdateServiceBody:
+      type: object
+      properties:
+        healthStatus:
+          type: string
+          enum: [healthy, degraded, down, unknown]
+        uptime:
+          type: number
+          nullable: true
+        description:
+          type: string
+          nullable: true
+        team:
+          type: string
+          nullable: true
+
+    Runbook:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        description:
+          type: string
+          nullable: true
+        category:
+          type: string
+          nullable: true
+        content:
+          type: string
+          description: Markdown content of the runbook
+        serviceId:
+          type: integer
+          nullable: true
+        serviceName:
+          type: string
+          nullable: true
+        isAiGenerated:
+          type: boolean
+        tags:
+          type: array
+          items:
+            type: string
+        lastUsedAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required: [id, title, content, isAiGenerated, tags, createdAt, updatedAt]
+
+    CreateRunbookBody:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+          nullable: true
+        category:
+          type: string
+          nullable: true
+        content:
+          type: string
+        serviceId:
+          type: integer
+          nullable: true
+        tags:
+          type: array
+          items:
+            type: string
+      required: [title, content]
+
+    UpdateRunbookBody:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+          nullable: true
+        content:
+          type: string
+        category:
+          type: string
+          nullable: true
+        tags:
+          type: array
+          items:
+            type: string
+
+    AnalyticsSummary:
+      type: object
+      properties:
+        openIncidents:
+          type: integer
+        criticalIncidents:
+          type: integer
+        avgMttrMinutes:
+          type: number
+        firingAlerts:
+          type: integer
+        servicesDown:
+          type: integer
+        servicesDegraded:
+          type: integer
+        servicesHealthy:
+          type: integer
+        incidentsLast7Days:
+          type: integer
+        incidentsLast30Days:
+          type: integer
+        mttrTrend:
+          type: number
+          description: Percentage change in MTTR vs previous period
+      required:
+        [
+          openIncidents,
+          criticalIncidents,
+          avgMttrMinutes,
+          firingAlerts,
+          servicesDown,
+          servicesDegraded,
+          servicesHealthy,
+          incidentsLast7Days,
+          incidentsLast30Days,
+          mttrTrend,
+        ]
+
+    IncidentTrendPoint:
+      type: object
+      properties:
+        date:
+          type: string
+        critical:
+          type: integer
+        high:
+          type: integer
+        medium:
+          type: integer
+        low:
+          type: integer
+        total:
+          type: integer
+      required: [date, critical, high, medium, low, total]
+
+    MttrEntry:
+      type: object
+      properties:
+        serviceId:
+          type: integer
+        serviceName:
+          type: string
+        mttrMinutes:
+          type: number
+        incidentCount:
+          type: integer
+      required: [serviceId, serviceName, mttrMinutes, incidentCount]
+
+    AiAnalysis:
+      type: object
+      properties:
+        incidentId:
+          type: integer
+        rootCause:
+          type: string
+        confidence:
+          type: number
+          description: Confidence score 0-1
+        affectedComponents:
+          type: array
+          items:
+            type: string
+        suggestedFix:
+          type: string
+        preventionSteps:
+          type: array
+          items:
+            type: string
+        similarIncidents:
+          type: array
+          items:
+            type: integer
+          description: IDs of similar past incidents
+      required:
+        [
+          incidentId,
+          rootCause,
+          confidence,
+          affectedComponents,
+          suggestedFix,
+          preventionSteps,
+          similarIncidents,
+        ]
+
+    GenerateRunbookBody:
+      type: object
+      properties:
+        incidentType:
+          type: string
+        serviceId:
+          type: integer
+          nullable: true
+        context:
+          type: string
+          nullable: true
+      required: [incidentType]
+
+    GeneratedRunbook:
+      type: object
+      properties:
+        title:
+          type: string
+        content:
+          type: string
+        category:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+      required: [title, content, category, tags]
+
+    SuggestedAction:
+      type: object
+      properties:
+        id:
+          type: string
+        action:
+          type: string
+        reasoning:
+          type: string
+        priority:
+          type: integer
+        estimatedImpact:
+          type: string
+          enum: [high, medium, low]
+        command:
+          type: string
+          nullable: true
+      required: [id, action, reasoning, priority, estimatedImpact]
