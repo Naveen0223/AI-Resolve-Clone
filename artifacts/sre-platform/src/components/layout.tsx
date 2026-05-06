@@ -10,22 +10,32 @@ import {
   Sun,
   Moon,
   Cpu,
+  LogOut,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/contexts/theme";
+import { useClerk, useUser } from "@clerk/react";
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
   const { theme, toggle } = useTheme();
+  const { signOut } = useClerk();
+  const { user } = useUser();
 
   const links = [
-    { href: "/", label: "Dashboard", icon: LayoutDashboard },
+    { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
     { href: "/incidents", label: "Incidents", icon: AlertTriangle },
     { href: "/alerts", label: "Alerts", icon: Activity },
     { href: "/services", label: "Services", icon: Server },
     { href: "/runbooks", label: "Runbooks", icon: BookOpen },
     { href: "/analytics", label: "Analytics", icon: BarChart3 },
   ];
+
+  const initials = user
+    ? ((user.firstName?.[0] ?? "") + (user.lastName?.[0] ?? "")).toUpperCase() ||
+      user.emailAddresses?.[0]?.emailAddress?.[0]?.toUpperCase() ||
+      "U"
+    : "?";
 
   return (
     <div className="flex h-screen overflow-hidden bg-background text-foreground">
@@ -60,11 +70,19 @@ export function Layout({ children }: { children: React.ReactNode }) {
             );
           })}
         </nav>
-        <div className="p-4 border-t border-border">
+        <div className="p-4 border-t border-border space-y-1">
           <div className="flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer">
             <Settings className="h-4 w-4" />
             Settings
           </div>
+          <button
+            onClick={() => signOut({ redirectUrl: `${import.meta.env.BASE_URL.replace(/\/$/, "")}/` })}
+            className="w-full flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+            data-testid="button-sign-out"
+          >
+            <LogOut className="h-4 w-4" />
+            Sign Out
+          </button>
         </div>
       </aside>
 
@@ -76,22 +94,24 @@ export function Layout({ children }: { children: React.ReactNode }) {
             System Operational
           </div>
           <div className="flex items-center gap-3">
-            {/* Theme toggle */}
             <button
               onClick={toggle}
               aria-label="Toggle theme"
               className="p-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
               data-testid="button-theme-toggle"
             >
-              {theme === "dark" ? (
-                <Sun className="h-4 w-4" />
-              ) : (
-                <Moon className="h-4 w-4" />
-              )}
+              {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
-            <div className="h-8 w-8 rounded-full bg-primary/20 flex items-center justify-center text-primary font-bold text-xs">
-              JD
-            </div>
+            {user && (
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-muted-foreground hidden md:block">
+                  {user.firstName ?? user.emailAddresses?.[0]?.emailAddress}
+                </span>
+                <div className="h-8 w-8 rounded-full bg-primary/20 flex items-center justify-center text-primary font-bold text-xs">
+                  {initials}
+                </div>
+              </div>
+            )}
           </div>
         </header>
         <div className="flex-1 overflow-auto p-8">{children}</div>

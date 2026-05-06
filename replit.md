@@ -2,7 +2,7 @@
 
 ## Overview
 
-pnpm workspace monorepo using TypeScript. Full-stack AI SRE (Site Reliability Engineering) Platform inspired by Resolve.ai.
+pnpm workspace monorepo using TypeScript. Full-stack AI SRE (Site Reliability Engineering) Platform inspired by Resolve.ai. Includes Clerk authentication with branded landing, sign-in, and sign-up pages.
 
 ## Stack
 
@@ -16,6 +16,7 @@ pnpm workspace monorepo using TypeScript. Full-stack AI SRE (Site Reliability En
 - **API codegen**: Orval (from OpenAPI spec)
 - **Build**: esbuild (CJS bundle)
 - **Frontend**: React + Vite + TailwindCSS (dark mode)
+- **Auth**: Clerk (`@clerk/react` + `@clerk/express`)
 - **Charts**: Recharts
 - **AI**: OpenAI via Replit AI Integrations (`@workspace/integrations-openai-ai-server`)
 
@@ -30,7 +31,7 @@ pnpm workspace monorepo using TypeScript. Full-stack AI SRE (Site Reliability En
 ## Artifacts
 
 - **`artifacts/api-server`** — Express 5 REST API on port 8080
-- **`artifacts/sre-platform`** — React + Vite frontend (Resolve.ai-inspired UI)
+- **`artifacts/sre-platform`** — React + Vite frontend (Resolve.ai-inspired UI, base path `/`)
 
 ## Database Schema (lib/db/src/schema/index.ts)
 
@@ -58,6 +59,7 @@ pnpm workspace monorepo using TypeScript. Full-stack AI SRE (Site Reliability En
 
 ## Frontend Pages (sre-platform/src/pages/)
 
+- `landing.tsx` — public landing page with feature highlights, CTAs → sign-in/sign-up
 - `dashboard.tsx` — KPI cards, active incidents, firing alerts, service health grid
 - `incidents.tsx` — incident list with filters, create modal
 - `incident-detail.tsx` — detail view with AI analysis panel, timeline, status controls
@@ -73,3 +75,19 @@ pnpm workspace monorepo using TypeScript. Full-stack AI SRE (Site Reliability En
 - `SESSION_SECRET` — session signing secret
 - `AI_INTEGRATIONS_OPENAI_BASE_URL` — Replit AI proxy URL (auto-set)
 - `AI_INTEGRATIONS_OPENAI_API_KEY` — Replit AI proxy key (auto-set)
+- `CLERK_SECRET_KEY` — Clerk server secret (auto-provisioned)
+- `CLERK_PUBLISHABLE_KEY` — Clerk publishable key (auto-provisioned)
+- `VITE_CLERK_PUBLISHABLE_KEY` — Clerk publishable key for Vite (auto-provisioned)
+
+## Architecture decisions
+
+- **Clerk auth**: Proxy middleware mounted in `app.ts` at `/api/__clerk`. `clerkMiddleware` added before routes. Frontend uses `<Show when="signed-in/out">` for conditional rendering; protected routes redirect to `/` when signed-out.
+- **Home route**: `/` always public — shows `<Landing>` for guests, redirects to `/dashboard` for signed-in users. No `<RedirectToSignIn>` anywhere.
+- **Dark mode**: Controlled by `ThemeProvider` in `src/contexts/theme.tsx`, toggles `.dark` class on `<html>`.
+- **API client**: Orval-generated React Query hooks in `lib/api-client-react`. Run codegen after any OpenAPI spec change.
+- **Tailwind v4**: Uses `@tailwindcss/vite` with `optimize: false` for Clerk themes CSS layer ordering.
+
+## User preferences
+
+- Do NOT use `<UserButton />` — use `useUser` hook and render user initials in sidebar footer area.
+- Always keep dark mode as default.
